@@ -59,7 +59,7 @@ header p{margin:2px 0 0;color:var(--muted);font-size:13px}
 @media (max-width:860px){.wrap{grid-template-columns:1fr}}
 .stage{position:sticky;top:10px;display:grid;gap:10px}
 @media (max-width:860px){
-  .stage{position:sticky;top:0;z-index:5;background:var(--paper);margin:0 -16px;padding:max(6px,env(safe-area-inset-top)) 16px 8px;gap:6px;box-shadow:0 8px 14px -12px rgba(0,0,0,.35)}
+  .stage{position:static;gap:6px}
   .chip{flex:none}
 }
 .frame{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;position:relative;width:100%;border-radius:16px;overflow:hidden;background:#222;box-shadow:0 10px 30px rgba(0,0,0,.18);touch-action:none;cursor:grab}
@@ -123,6 +123,30 @@ dialog p{font-size:14px;margin:10px 0}
 .lay svg{width:30px;height:52px}
 .lay[aria-pressed="true"]{border-color:var(--red);box-shadow:0 0 0 1px var(--red) inset;color:var(--ink);font-weight:700}
 .note{font-size:12px;color:var(--muted);line-height:1.8}
+.guidebar{max-width:1100px;margin:0 auto 12px}
+.guidebar .btn{width:100%}
+.models{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;margin-top:-4px}
+.models::-webkit-scrollbar{display:none}
+.models .chip{flex:none}
+.mini{position:fixed;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));z-index:20;width:84px;padding:0;border:2px solid #fff;border-radius:12px;overflow:hidden;background:#222;box-shadow:0 6px 18px rgba(0,0,0,.3);cursor:pointer;opacity:0;transform:scale(.85);pointer-events:none;transition:opacity .15s,transform .15s;-webkit-tap-highlight-color:transparent}
+.mini.on{opacity:1;transform:none;pointer-events:auto}
+.mini canvas{display:block;width:100%;height:auto}
+#gdBack[hidden]{display:none}
+#guideDlg{width:min(94vw,720px);max-width:none;max-height:88svh;padding:0;overflow:auto}
+.gd-head{position:sticky;top:0;z-index:1;background:#fff;display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.gd-head b{flex:1;font-size:15px}
+.gd-body{padding:12px 14px 18px;display:grid;gap:12px}
+.gd-body h3{margin:6px 0 0;font-size:14px}
+.gd-body ul{margin:0;padding-inline-start:20px;font-size:13.5px;line-height:1.9}
+.gd-body p{font-size:13.5px;line-height:1.9;margin:0}
+.gd-body details{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.gd-body summary{font-weight:900;font-size:14px;cursor:pointer}
+.cvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:10px}
+.cvtile{display:flex;flex-direction:column;align-items:center;gap:5px;border:0;background:none;padding:4px;border-radius:12px;font-family:var(--font);font-size:12.5px;font-weight:700;color:var(--ink);text-align:center;line-height:1.4;cursor:pointer}
+.cvth{display:block;width:100%;aspect-ratio:9/16;border-radius:8px;background:#eee url(cover-styles.webp) 0 0/800% 500% no-repeat;box-shadow:0 2px 8px #0002}
+.cvsel{display:flex;gap:14px;align-items:flex-start}
+.cvsel .cvth{width:110px;flex:none}
+.cvsel div{display:grid;gap:8px;min-width:0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -133,6 +157,7 @@ dialog p{font-size:14px;margin:10px 0}
   <div class="mark" aria-hidden="true"><span>ز</span><i></i></div>
   <div><h1>کاورساز زیگورات</h1><p>قالب رو انتخاب کن، عکس و متن بده، فایل آمادهٔ انتشار بگیر</p></div>
 </header>
+<div class="guidebar"><button class="btn ghost sm" id="guideBtn" type="button">🎨 ۴۰ سبک کاور، مدل متن و نکته‌ها</button></div>
 <nav class="tpls" id="tpls" aria-label="قالب‌ها"></nav>
 <div class="compare-presets" id="comparePresets" hidden>
   <label for="comparePreset">چیدمان <select id="comparePreset"></select></label>
@@ -199,6 +224,8 @@ dialog p{font-size:14px;margin:10px 0}
     </div>
   </section>
 </main>
+<button class="mini" id="mini" type="button" aria-label="برگشت به پیش‌نمایش" aria-hidden="true" tabindex="-1"><canvas id="miniView"></canvas></button>
+<dialog id="guideDlg" aria-label="سبک‌های کاور"><div class="gd-head"><button class="btn ghost sm" id="gdBack" type="button" hidden>‹ همه</button><b id="gdTitle">سبک‌های کاور</b><button class="btn ghost sm" id="gdClose" type="button">بستن</button></div><div class="gd-body" id="gdBody"></div></dialog>
 <dialog id="dlg">
   <img id="dlgimg" alt="طرح ساخته‌شده">
   <p>روی عکس انگشتت رو نگه دار و «ذخیره در گالری» رو بزن.</p>
@@ -780,7 +807,7 @@ function previewHint(){
   if(tpl().cells)return 'روی هر خونه بزن تا عکسش رو بذاری؛ با انگشت جابه‌جا و با دو انگشت زوم کن';
   return 'عکس، کادر متن و متن‌های اضافه رو با انگشت جابه‌جا کن';
 }
-function render(p){if(p)photoDirty=true;cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{if(tpl().photo&&photoDirty){renderPhoto();photoDirty=false;}WARN=false;compose(vctx);drawGuides(null,drag&&drag.snaps);$('hint').textContent=previewHint();$('hint').style.color=WARN?'var(--red)':'';});}
+function render(p){if(p)photoDirty=true;cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{if(tpl().photo&&photoDirty){renderPhoto();photoDirty=false;}WARN=false;compose(vctx);drawMini();drawGuides(null,drag&&drag.snaps);$('hint').textContent=previewHint();$('hint').style.color=WARN?'var(--red)':'';});}
 
 // ---------- رابط ----------
 function buildTabs(){const nav=$('tpls');nav.innerHTML='';for(const k of ORDER){const b=document.createElement('button');b.className='tpl';b.type='button';b.textContent=T[k].name;b.setAttribute('aria-pressed',k===st.tpl);b.onclick=()=>switchTpl(k);nav.appendChild(b);}}
@@ -876,6 +903,7 @@ function buildFields(){
         buildPhotoSlots();selectPhoto(Math.max(0,compareSlots().findIndex(frame=>frame.key===selected)));
       }else set(f.id,f.type==='range'?+el.value:el.value);
     }; l.appendChild(el); box.appendChild(l);
+    if(MAIN_TEXT[st.tpl]===f.id)box.appendChild(textModels(f,el));
   }
 }
 function fontPicker(cur,onPick){
@@ -1118,6 +1146,127 @@ $('save').onclick=async()=>{if(!photosReady())return;status('در حال آما�
 $('show').onclick=()=>{if(photosReady())showDialog(finalCanvas());};
 function showDialog(c){$('dlgimg').src=c.toDataURL('image/jpeg',0.93);try{$('dlg').showModal();}catch(e){$('dlg').setAttribute('open','');}}
 $('dlgclose').onclick=()=>{try{$('dlg').close();}catch(e){$('dlg').removeAttribute('open');}};
+
+/* مدل‌های متن کاور: زیر متن اصلی هر قالب */
+const COVER_TEXT=[['سؤالی','… درد داره؟'],['عددی','۳ اشتباه بعد از …'],['هشدار','این کار رو با … نکن'],['افسانه یا واقعیت','… واقعاً …؟ ❌'],['قبل و بعد','… ماه بعد از …'],['صدا زدن مخاطب','اگه … داری…'],['مقایسه','… یا …؟'],['نتیجهٔ ملموس','… ساعت، بدون …'],['پشت صحنه','پشت صحنهٔ …'],['حرف مشتری','«فکر نمی‌کردم انقدر …»'],['متخصص جواب می‌ده','دکتر … جواب می‌ده: …؟'],['غیرمنتظره','… اشتباهه!'],['راهنما','چطور بفهمی … لازم داری؟'],['هزینه','چرا قیمت … این‌قدر فرق داره؟'],['سری','… | قسمت …']];
+const MAIN_TEXT={reel:'hook',compare:'title',post:'lines',product:'title'};
+function textModels(f,el){
+  const wrap=document.createElement('div');wrap.className='models';wrap.setAttribute('role','group');wrap.setAttribute('aria-label','مدل‌های متن');
+  for(const [name,text] of COVER_TEXT){
+    const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=name;b.title=text;
+    b.onclick=()=>{el.value=text;set(f.id,text);const i=text.indexOf('…');try{el.focus({preventScroll:true});if(i>=0)el.setSelectionRange(i,i+1);}catch(e){}status('«…» رو با موضوع خودت عوض کن.');};
+    wrap.appendChild(b);
+  }
+  return wrap;
+}
+
+/* راهنمای سبک‌ها (ترتیب = جای تصویر در cover-styles.webp، ۸ ستون × ۵ ردیف) */
+const STYLE_GROUPS=[['lay','چیدمان متن'],['pro','سبک‌های قوی‌تر'],['face','با چهره'],['ba','قبل و بعد'],['ba2','قبل و بعد پیشرفته']];
+const STYLES=[
+  ['lay','title','تیتر بزرگ وسط','دو خط درشت + زیرتیتر کوچک؛ ساده‌ترین و همه‌کاره',''],
+  ['lay','highlight','کلمهٔ هایلایت','یک کلمه با رنگ برند','یک فریم ساده با فضای خالی وسط کادر'],
+  ['lay','bignum','عدد بزرگ','عدد غول‌پیکر + متن کوچک؛ برای مدل عددی',''],
+  ['lay','split','دوتکهٔ بالا و پایین','دو تصویر بالا و پایین با برچسب و نوار وسط','دو عکس هم‌اندازه برای بالا و پایین'],
+  ['lay','docside','چهره + متن','عکس یک طرف، تیتر طرف دیگر، اسم پایین','سوژه یک طرف کادر، طرف دیگر خالی برای متن'],
+  ['lay','bubble','حباب سؤال','متن داخل حبابی شبیه کامنت یا دایرکت','اسکرین‌شات کامنت یا سؤال واقعی (با اجازه)'],
+  ['lay','series','برچسب سری','نوار ثابت گوشه + تیتر؛ برای محتوای پیوسته','فریم با فضای خالی پایین کادر برای تیتر'],
+  ['lay','bar','نوار پایین','تصویر تمام‌صفحه + نوار رنگی تیتر','عکس تمام‌قد یا نمای باز با پایین خلوت'],
+  ['pro','behind','متن پشت سوژه','کلمهٔ درشت پشت سر سوژه؛ حس مجله‌ای (حذف پس‌زمینه در CapCut یا Canva)','سوژه وسط کادر، بالای سرش خالی، پس‌زمینهٔ ساده'],
+  ['pro','native','نیتیو (شبیه ریلز معمولی)','فریم واقعی + متن با کادر سفید مثل متن خود اینستاگرام؛ شبیه تبلیغ نیست','یک فریم طبیعی از خود ویدیو'],
+  ['pro','annotate','حاشیه‌نویسی دستی','دایره و فلش قرمز روی یک نقطه؛ کنجکاوی «کجا؟ چرا؟»','عکس نزدیک از همان نقطه‌ای که درباره‌ش حرف می‌زنی'],
+  ['pro','emotion','چهره با حس','تعجب، اخم یا خنده + یک جملهٔ کوتاه','سوژه با حالت اغراق‌شده (تعجب، «نه!»، خنده)'],
+  ['pro','notes','یادداشت گوشی','شبیه اسکرین‌شات نوت شخصی؛ زیاد ذخیره می‌شود',''],
+  ['pro','editorial','ادیتوریال (مجله‌ای)','نازک و ضخیم، رنگ کم، فضای خالی زیاد؛ برای برند لوکس',''],
+  ['pro','object','شیء قهرمان','یک شیء از نزدیک وسط کادر + یک ادعای کوتاه','شیء یا محصول از نزدیک با نور خوب و پس‌زمینهٔ تیره یا ساده'],
+  ['pro','dodont','غلط / درست','دو نیمهٔ قرمز و سبز با سؤال وسط؛ کامنت‌گیر','دو عکس: روش غلط و روش درست'],
+  ['face','look','نگاه به سمت متن','چهره یک طرف و نگاهش به سمت متن؛ چشم بیننده دنبالش می‌رود','سوژه یک طرف کادر، نگاه به سمت خالیِ کادر'],
+  ['face','point','اشاره به متن','سوژه با دست به تیتر اشاره می‌کند','سوژه با انگشت به بالا یا کنار کادر اشاره کند'],
+  ['face','sticker','دوربُر سفید (استیکری)','چهرهٔ جداشده با خط سفید روی رنگ برند','سوژه جلوی دیوار ساده (برای حذف پس‌زمینه)'],
+  ['face','sign','تابلو یا شیء در دست','متن روی کاغذ یا تابلو در دست سوژه','سوژه کاغذ یا تابلوی سفید جلوی سینه بگیرد'],
+  ['face','closeup','کلوزآپ صورت','صورت نزدیک و بزرگ، متن در نوار بالا','کلوزآپ صورت با حس، بالای سر کمی جا'],
+  ['face','halfface','نیمه‌نیمه روی صورت','نیمی از صورت قبل، نیمی بعد؛ پوست و زیبایی','عکس روبه‌روی صاف، قبل و بعد با همان قاب'],
+  ['face','talk','گفتگوی دونفره','دو نفر روبه‌روی هم با حباب گفتگو','دو نفر روبه‌روی هم، هر دو در کادر'],
+  ['face','react','واکنش + استیکر','حس اغراق‌شده با ایموجی بزرگ؛ برای موضوع داغ، کم استفاده شود','سوژه با واکنش تعجب یا شوک'],
+  ['ba','side','کنار هم با فلش','قبل سمت راست، فلش به چپ','قبل و بعد روبه‌رو با همان قاب'],
+  ['ba','slider','اسلایدر','یک صورت با خط و دستگیرهٔ وسط؛ «بکش و ببین»','قبل و بعد روبه‌روی صاف، دقیقاً هم‌تراز'],
+  ['ba','timeline','تایم‌لاین','سه یا چهار مرحله زیر هم با تاریخ','عکس هر مرحله با همان قاب و نور (شروع، وسط، پایان)'],
+  ['ba','polaroid','پولاروید','دو عکس چاپی کج با چسب؛ حس واقعی','قبل و بعد نزدیک از ناحیهٔ تغییر'],
+  ['ba','stack','نزدیک بالا و پایین','فقط ناحیهٔ تغییر، خیلی نزدیک؛ دندان، لب، بینی','کلوزآپ ناحیهٔ تغییر، قبل و بعد با همان فاصله'],
+  ['ba','hidden','بعدِ پنهان','«بعد» تار با علامت سؤال؛ نتیجه آخر ویدیو','قبل و بعد؛ «بعد» در کاور تار می‌شود'],
+  ['ba','pip','تصویر در تصویر','«بعد» تمام‌صفحه و «قبل» در قاب کوچک گوشه','بعد با کیفیت بالا + قبل با همان قاب'],
+  ['ba','loupe','ذره‌بین','دو دایرهٔ بزرگ‌نمایی؛ برای تغییرهای ریز پوست','ماکرو از یک نقطهٔ پوست، قبل و بعد'],
+  ['ba2','oldphoto','عکس قدیمی در دست','فرد امروز، عکس چاپی قبل را کنار صورتش گرفته؛ باورپذیرترین','عکس «قبل» را چاپ کن؛ فرد کنار صورتش بگیرد'],
+  ['ba2','angles','چند زاویه','روبه‌رو، ۴۵ درجه و نیم‌رخ در دو ردیف؛ برای جراحی‌ها','سه زاویه (روبه‌رو، ۴۵ درجه، نیم‌رخ)، قبل و بعد'],
+  ['ba2','guess','کدوم قبله؟','دو عکس بدون برچسب؛ بیننده حدس می‌زند و کامنت می‌گذارد','قبل و بعد با همان قاب، بدون برچسب'],
+  ['ba2','mirror','واکنش جلوی آینه','حس فرد در لحظهٔ دیدن نتیجه + قبلِ کوچک در گوشه','لحظهٔ اول دیدن نتیجه در آینه را ضبط کن (با اجازه)'],
+  ['ba2','diagonal','برش اریب','خط مورب به رنگ برند؛ پویا و متمایز','قبل و بعد روبه‌روی صاف، دقیقاً هم‌تراز'],
+  ['ba2','measure','اندازه‌گیری روی عکس','خط راهنما، زاویه یا عدد روی تصویر؛ حس تخصص','قبل و بعد با زاویهٔ دقیقاً یکسان (برای خط‌کشی)'],
+  ['ba2','window','پنجرهٔ دایره‌ای','«بعد» در کل کادر و پنجرهٔ گرد «قبل» روی همان نقطه','قبل و بعد روبه‌روی صاف، دقیقاً هم‌تراز'],
+  ['ba2','film','نوار فیلم','چهار فریم با شمارهٔ روز؛ روند تدریجی','عکس در ۴ زمان (مثلاً روز ۱، ۳۰، ۶۰، ۹۰) با همان قاب'],
+].map(([g,id,name,tip,shot],i)=>({g,id,name,tip,shot,i}));
+const BA_CHECKS=['همان نور و همان دیوار پشت','همان فاصله و زاویهٔ دوربین','همان حالت صورت و لباس','بدون آرایش و فیلتر، مخصوصاً عکس «بعد»','تاریخ عکس‌ها، فاصلهٔ زمانی یا تعداد جلسه ثبت شود','رضایت کتبی برای انتشار عکس گرفته شود'];
+const FACE_TIPS=['متن روی چشم و دهان نیفته؛ جاش فضای خالی بالای سر یا کنار صورته.','۱۰ ثانیه برای عکس جداگانه با حالت مشخص و چشم‌های باز وقت بذار.','پس‌زمینهٔ ساده یا محو کمک می‌کنه چهره واضح بمونه.'];
+const isBAStyle=s=>s.g==='ba'||s.g==='ba2'||s.id==='halfface';
+// سبک‌هایی که توی همین کاورساز قالب آماده دارن
+function styleTarget(s){
+  if(COMPARE[s.id])return ['compare','preset',s.id];
+  if(s.id==='halfface')return ['compare','preset','slider'];
+  if(s.id==='split')return ['story','layout','v2'];
+  return null;
+}
+const COVER_TIPS=`<details><summary>نکته‌های کاوری که دیده بشه</summary>
+<h3>متن کاور</h3><ul><li>۳ تا ۵ کلمه، حداکثر ۲ خط.</li><li>یک کلمه با رنگ برند هایلایت بشه.</li><li>فونت ضخیم و خوانا.</li><li>کاور، اولین جملهٔ ویدیو و خط اول کپشن یک موضوع رو بگن.</li><li>برای شروع، از «مدل متن» زیر متن هر قالب استفاده کن.</li></ul>
+<h3>محدودهٔ امن</h3><p>برای کاور عمودی ۹:۱۶، متن و چشم‌ها رو در محدودهٔ مرکزی ۳:۴ نگه دار. خط راهنمای «کادر گرید پیج» زیر پیش‌نمایش همین محدوده رو نشون می‌ده.</p>
+<h3>کاور با چهره</h3><ul>${FACE_TIPS.map(x=>'<li>'+x+'</li>').join('')}<li>موقع فیلم‌برداری سوژه رو یک طرف یا پایین کادر بذار تا برای متن جا بمونه.</li><li>نگاه سوژه به سمت متن، چشم بیننده رو به متن می‌بره.</li></ul>
+<h3>قبل و بعد</h3><ul><li>نور، دیوار پشت، فاصله، زاویه، حالت صورت و لباس رو ثابت نگه دار. جای ایستادن رو روی زمین علامت بزن.</li><li>بدون آرایش و فیلتر، مخصوصاً عکس «بعد».</li><li>در فارسی «قبل» سمت راست یا بالا، «بعد» سمت چپ یا پایین.</li><li>تاریخ عکس‌ها، فاصلهٔ زمانی یا تعداد جلسه رو روی کاور یا در کپشن بنویس.</li><li>برای انتشار عکس، رضایت کتبی بگیر.</li><li>برای پست تبلیغاتی، قوانین تبلیغات متا دربارهٔ تصویر قبل و بعد رو بررسی کن.</li></ul>
+<h3>انتخاب سبک قبل و بعد</h3><ul><li>«چند زاویه» برای تغییری که در نیم‌رخ و روبه‌رو فرق داره.</li><li>«پنجرهٔ دایره‌ای» یا «ذره‌بین» برای تغییر یک نقطه.</li><li>«نوار فیلم» یا «تایم‌لاین» برای روند تدریجی.</li><li>«عکس قدیمی در دست» یا «واکنش جلوی آینه» برای روایت تجربهٔ فرد.</li><li>در «اندازه‌گیری روی عکس» فقط عددی بنویس که واقعاً اندازه گرفته شده.</li></ul>
+</details>`;
+const thumb=s=>{const i=document.createElement('i');i.className='cvth';i.style.backgroundPosition=(s.i%8)/7*100+'% '+Math.floor(s.i/8)/4*100+'%';return i;};
+function guideList(){
+  $('gdTitle').textContent=fa(STYLES.length)+' سبک کاور';$('gdBack').hidden=true;
+  const body=$('gdBody');body.innerHTML=COVER_TIPS;
+  for(const [g,name] of STYLE_GROUPS){
+    const h=document.createElement('h3');h.textContent=name;const grid=document.createElement('div');grid.className='cvgrid';
+    for(const s of STYLES.filter(x=>x.g===g)){const b=document.createElement('button');b.type='button';b.className='cvtile';b.append(thumb(s),s.name+(styleTarget(s)?' ✦':''));b.onclick=()=>guideStyle(s);grid.appendChild(b);}
+    body.append(h,grid);
+  }
+  const n=document.createElement('p');n.className='note';n.textContent='✦ یعنی این سبک توی همین کاورساز قالب آماده داره.';body.appendChild(n);
+}
+function guideStyle(s){
+  $('gdTitle').textContent=s.name;$('gdBack').hidden=false;
+  const body=$('gdBody');body.replaceChildren();
+  const row=document.createElement('div');row.className='cvsel';const info=document.createElement('div');
+  const tip=document.createElement('p');tip.textContent=s.tip;info.appendChild(tip);
+  if(s.shot){const p=document.createElement('p');p.innerHTML='<b>عکسی که لازم داری:</b> ';p.append(s.shot);info.appendChild(p);}
+  const target=styleTarget(s);
+  if(target){const b=document.createElement('button');b.type='button';b.className='btn red';b.textContent='ساختن با همین چیدمان';b.onclick=()=>useStyle(target);info.appendChild(b);}
+  else{const p=document.createElement('p');p.className='note';p.textContent='این سبک هنوز قالب آماده نداره؛ با «کاور ریلز» یا «پست ۴:۵» و متن‌های اضافه بسازش.';info.appendChild(p);}
+  row.append(thumb(s),info);body.appendChild(row);
+  const list=isBAStyle(s)?['موقع عکاسی قبل و بعد',BA_CHECKS]:(s.g==='face'||['docside','behind','emotion'].includes(s.id))?['موقع عکاسی با چهره',FACE_TIPS]:null;
+  if(list){const h=document.createElement('h3');h.textContent=list[0];const ul=document.createElement('ul');for(const x of list[1]){const li=document.createElement('li');li.textContent=x;ul.appendChild(li);}body.append(h,ul);}
+  $('guideDlg').scrollTop=0;
+}
+function closeGuide(){try{$('guideDlg').close();}catch(e){$('guideDlg').removeAttribute('open');}}
+function useStyle([k,field,val]){
+  closeGuide();
+  if(st.tpl!==k)switchTpl(k);
+  if(k==='compare'){const sel=$('comparePreset');sel.value=val;sel.onchange();}
+  else{set(field,val);if(st.cell>=2)st.cell=0;buildFields();buildPhotoSlots();selectPhoto(st.cell);}
+  status('چیدمان آماده شد؛ حالا عکس‌ها رو اضافه کن.');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+$('guideBtn').onclick=()=>{guideList();try{$('guideDlg').showModal();}catch(e){$('guideDlg').setAttribute('open','');}$('guideDlg').scrollTop=0;};
+$('gdBack').onclick=guideList;
+$('gdClose').onclick=closeGuide;
+$('guideDlg').addEventListener('click',e=>{if(e.target===$('guideDlg'))closeGuide();});
+
+/* پیش‌نمایش کوچک: وقتی پیش‌نمایش بزرگ از صفحه بیرون رفت، گوشهٔ صفحه می‌مونه */
+const mini=$('mini'),miniView=$('miniView'),narrow=matchMedia('(max-width:860px)');let miniOn=false;
+function drawMini(){if(!miniOn)return;const t=tpl();miniView.width=168;miniView.height=Math.round(168*t.H/t.W);miniView.getContext('2d').drawImage(view,0,0,miniView.width,miniView.height);}
+if('IntersectionObserver' in window)new IntersectionObserver(([e])=>{
+  miniOn=narrow.matches&&e.intersectionRatio<.35;mini.classList.toggle('on',miniOn);mini.setAttribute('aria-hidden',String(!miniOn));mini.tabIndex=miniOn?0:-1;drawMini();
+},{threshold:[0,.35,.7,1]}).observe($('frame'));
+mini.onclick=()=>$('frame').scrollIntoView({behavior:'smooth',block:'center'});
 
 // شروع
 buildComparePicker();switchTpl(location.hash==='#before-after'?'compare':'reel');listSaved();
