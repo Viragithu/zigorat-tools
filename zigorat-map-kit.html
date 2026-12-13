@@ -110,10 +110,12 @@ const DEFAULTS = {
   phone_intl: '+98 921 329 6071',
   instagram: 'https://www.instagram.com/zigorat.wear/',
   telegram: 'https://t.me/zigor_at',
-  hours: '',
+  hours: 'هر روز ۹ صبح تا ۹ شب',
+  hours_en: 'Every day, 9:00 AM – 9:00 PM',
+  hours_osm: 'Mo-Su 09:00-21:00',
   desc_short: 'فروشگاه پوشاک زیگورات در لردگان، خیابان ولیعصر، نبش پاساژ امید',
-  desc_long: 'زیگورات، فروشگاه پوشاک در لردگان.\nآدرس: خیابان ولیعصر، نبش پاساژ امید\nتلفن: 09213296071\nمدل‌های جدید رو توی اینستاگرام zigorat.wear و تلگرام t.me/zigor_at ببینید.',
-  desc_en: 'Zigorat is a clothing store in Lordegan, on Valiasr St. at the corner of Omid Passage. New arrivals on Instagram @zigorat.wear and Telegram t.me/zigor_at.',
+  desc_long: 'زیگورات، فروشگاه پوشاک در لردگان.\nآدرس: خیابان ولیعصر، نبش پاساژ امید\nتلفن: 09213296071\nساعت کاری: هر روز ۹ صبح تا ۹ شب\nمدل‌های جدید رو توی اینستاگرام zigorat.wear و تلگرام t.me/zigor_at ببینید.',
+  desc_en: 'Zigorat is a clothing store in Lordegan, on Valiasr St. at the corner of Omid Passage. Open every day, 9 AM to 9 PM. New arrivals on Instagram @zigorat.wear and Telegram t.me/zigor_at.',
   keywords: 'زیگورات, زیگورات لردگان, پوشاک لردگان, لباس لردگان, فروشگاه لباس لردگان, پاساژ امید لردگان, Zigorat, Zigorat Lordegan, clothing store Lordegan'
 };
 const LABELS = {
@@ -121,7 +123,8 @@ const LABELS = {
   addr_fa:['آدرس (فارسی)'], addr_en:['آدرس (انگلیسی)','ltr'], street_fa:['خیابان'], city_fa:['شهر'], province_fa:['استان'],
   postal:['کد پستی (اگه داری)','ltr','کد پستی ۱۰ رقمی مغازه'], phone:['تلفن','ltr'], phone_intl:['تلفن با کد کشور (برای گوگل و سایت‌های خارجی)','ltr'],
   instagram:['اینستاگرام','ltr'], telegram:['تلگرام','ltr'],
-  hours:['ساعت کاری','', 'مثلاً شنبه تا پنجشنبه ۱۰ تا ۱۴ و ۱۷ تا ۲۲، جمعه تعطیل'],
+  hours:['ساعت کاری','', 'مثلاً شنبه تا پنجشنبه ۱۰ تا ۱۴ و ۱۷ تا ۲۲، جمعه تعطیل'], hours_en:['ساعت کاری (انگلیسی)','ltr'],
+  hours_osm:['ساعت کاری برای OpenStreetMap','ltr'],
   desc_short:['توضیح کوتاه','', '', 1], desc_long:['توضیح کامل','', '', 1], desc_en:['توضیح انگلیسی','ltr','',1], keywords:['کلیدواژه‌ها','', '', 1]
 };
 // نقطهٔ مغازه (از گوگل مپ: 31°30'45.3"N 50°49'38.0"E)
@@ -130,6 +133,8 @@ const KEY = 'zig-map-kit';
 let S = {};
 try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
 S.f = Object.assign({}, DEFAULTS, S.f || {});
+// خونهٔ خالیِ ذخیره‌شده نذاره مقدار تازهٔ پیش‌فرض دیده بشه
+for (const k in DEFAULTS) if (!String(S.f[k] ?? '').trim()) S.f[k] = DEFAULTS[k];
 S.done = S.done || {};
 S.pin = S.pin || SHOP_PIN;
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
@@ -173,7 +178,7 @@ function renderPin() {
 function osmTags() {
   const f = S.f, t = [
     'shop=clothes', `name=${f.name_fa}`, `name:fa=${f.name_fa}`, `name:en=${f.name_en}`,
-    `addr:street=${f.street_fa}`, `addr:city=${f.city_fa}`, f.postal && `addr:postcode=${f.postal}`,
+    `addr:street=${f.street_fa}`, `addr:city=${f.city_fa}`, f.postal && `addr:postcode=${f.postal}`, f.hours_osm && `opening_hours=${f.hours_osm}`,
     `phone=${f.phone_intl}`, `contact:instagram=${f.instagram}`, `contact:telegram=${f.telegram}`
   ];
   return t.filter(Boolean).join('\n');
@@ -189,22 +194,22 @@ const PLATFORMS = [
     c:['name_fa','cat_fa','addr_fa','phone','hours','instagram','desc_long'], links:[['دریافت بلد','https://balad.ir/']] },
   { id:'google', t:'گوگل مپ', why:'جستجوی گوگل و کسایی که از گوگل مپ استفاده می‌کنن.',
     steps:['برنامهٔ Google Maps رو باز کن و با جیمیل وارد شو.','پایین صفحه «Contribute / مشارکت» ← «Add place / افزودن مکان».','اسم رو اول فارسی بنویس (اسم انگلیسی رو بعد از تأیید از «Suggest an edit» اضافه کن). دسته رو Clothing store بزن.','نقطه رو روی مغازه بذار، بعد تلفن (با +98)، ساعت کاری و لینک اینستاگرام رو در قسمت Website بنویس.','عکس اضافه کن و بفرست. تأیید معمولاً چند روز طول می‌کشه.','برای مدیریت صفحه (Google Business Profile) گوگل تأیید با پیامک یا ویدیو می‌خواد که از ایران معمولاً کار نمی‌کنه. همون ثبت مکان کافیه.'],
-    c:['name_fa','name_en','cat_en','addr_fa','phone_intl','hours','instagram'], links:[['Google Maps','https://www.google.com/maps']] },
+    c:['name_fa','name_en','cat_en','addr_fa','phone_intl','hours_en','instagram'], links:[['Google Maps','https://www.google.com/maps']] },
   { id:'osm', t:'OpenStreetMap', why:'نقشهٔ آزاد. خیلی از برنامه‌ها (Organic Maps، MAPS.ME، OsmAnd و بعضی نقشه‌های ایرانی) اطلاعات رو از این‌جا برمی‌دارن. زیگورات الان توش نیست.',
     steps:['توی openstreetmap.org یک حساب رایگان بساز (Sign Up).','روی نقشه برو لردگان، خیابان ولیعصر، و دکمهٔ Edit رو بزن.','دکمهٔ Point رو بزن و روی جای دقیق مغازه کلیک کن. دسته رو Clothing Store انتخاب کن.','پایین ستون، «Tags» رو روی «text view» بذار و متن پایین رو کپی کن و جای متن قبلی بذار.','بالا Save رو بزن، یک توضیح کوتاه مثل «Add Zigorat clothing store» بنویس و Upload کن.','راه ساده‌تر روی گوشی: برنامهٔ «Every Door» یا «OsmAnd» با همین حساب.'],
     c:[], osm:true, links:[['openstreetmap.org','https://www.openstreetmap.org/?mlat=31.512583&mlon=50.827222#map=19/31.512583/50.827222']] },
   { id:'waze', t:'ویز (Waze)', why:'خیلی از راننده‌ها برای مسیریابی ازش استفاده می‌کنن.',
     steps:['جلوی مغازه برنامهٔ Waze رو باز کن.','دکمهٔ گزارش (نارنجی) ← «Place / مکان».','از سردر مغازه عکس بگیر، اسم و دسته رو بنویس و بفرست.','بعد از ثبت، از صفحهٔ مکان تلفن و ساعت کاری رو اضافه کن.'],
-    c:['name_fa','phone_intl','hours'], links:[['Waze','https://www.waze.com/']] },
+    c:['name_fa','phone_intl','hours_en'], links:[['Waze','https://www.waze.com/']] },
   { id:'yandex', t:'یاندکس مپ', why:'توی ایران هم کار می‌کنه و بعضی‌ها ازش استفاده می‌کنن.',
     steps:['برنامهٔ Yandex Maps رو باز کن (یا سایت yandex.com/maps) و وارد شو.','روی نقطهٔ مغازه انگشت رو نگه دار ← «Add organization / افزودن سازمان».','اسم، دسته، آدرس، تلفن، ساعت کاری و اینستاگرام رو بنویس و بفرست.'],
-    c:['name_fa','name_en','cat_en','addr_en','phone_intl','hours','instagram'], links:[['Yandex Maps','https://yandex.com/maps/']] },
+    c:['name_fa','name_en','cat_en','addr_en','phone_intl','hours_en','instagram'], links:[['Yandex Maps','https://yandex.com/maps/']] },
   { id:'apple', t:'اپل مپ (آیفون)', why:'کسایی که آیفون دارن و با نقشهٔ خودِ آیفون مسیریابی می‌کنن.',
     steps:['روی آیفون برنامهٔ Maps رو باز کن.','روی عکس پروفایل (بالا) ← «Report an Issue» ← «Add to Maps» ← «Business or Landmark».','اسم، دسته، آدرس، تلفن و ساعت کاری رو بنویس و بفرست.','(Apple Business Connect برای مدیریت صفحه، از ایران معمولاً باز نمی‌شه.)'],
-    c:['name_en','name_fa','cat_en','addr_en','phone_intl','hours'], links:[] },
+    c:['name_en','name_fa','cat_en','addr_en','phone_intl','hours_en'], links:[] },
   { id:'bing', t:'بینگ (Bing Places)', why:'جستجوی بینگ و برنامه‌های مایکروسافت.',
     steps:['وارد bingplaces.com شو (با حساب مایکروسافت).','«Add new business» رو بزن و اطلاعات انگلیسی رو کپی کن.','اگه گوگل مپ تأیید شد، Bing می‌تونه اطلاعات رو از همون‌جا بیاره.'],
-    c:['name_en','cat_en','addr_en','phone_intl','hours','instagram','desc_en'], links:[['Bing Places','https://www.bingplaces.com/']] },
+    c:['name_en','cat_en','addr_en','phone_intl','hours_en','instagram','desc_en'], links:[['Bing Places','https://www.bingplaces.com/']] },
   { id:'instagram', t:'اینستاگرام', why:'آدرس روی پروفایل، با دکمهٔ مسیریابی برای کسایی که پیج رو می‌بینن.',
     steps:['پروفایل ← Edit profile ← Contact options ← Business address.','آدرس رو بنویس، شهر رو Lordegan بزن و ذخیره کن. (فقط برای پیج حرفه‌ای (Professional) هست.)','توی بیو هم یک خط آدرس بنویس.','وقتی مکان توی گوگل مپ یا نشان تأیید شد، لینکش رو هم توی بیو یا هایلایت «آدرس» بذار.'],
     c:['addr_fa','addr_en','phone'], links:[['پیج زیگورات','https://www.instagram.com/zigorat.wear/']] },
