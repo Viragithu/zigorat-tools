@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f0f11">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>ثبت زیگورات روی نقشه‌ها</title>
+<style>
+@font-face{font-family:'Vazirmatn';font-weight:100 900;font-display:swap;src:url(vazirmatn.ttf) format('truetype')}
+:root{--paper:#f6f5f2;--ink:#0f0f11;--muted:#6b6a70;--line:#dddbd6;--red:#e2232d;--ok:#1f8a4c;--card:#fff}
+@media (prefers-color-scheme:dark){:root{--paper:#111113;--ink:#f2f2f3;--muted:#a0a0a8;--line:#2b2b30;--red:#ff3d47;--ok:#3ccf7a;--card:#1a1a1d;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:Vazirmatn,Tahoma,sans-serif;line-height:1.9;
+  padding:max(20px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) max(40px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+.wrap{max-width:620px;margin:0 auto;display:grid;gap:14px}
+a{color:inherit}
+.top{display:flex;align-items:center;gap:10px}
+.top a{text-decoration:none;font-size:22px;padding:4px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+h1{margin:0;font-size:21px;font-weight:900}
+h2{margin:0 0 6px;font-size:17px;font-weight:900}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
+.muted{color:var(--muted);font-size:13px}
+.warn{border-color:var(--red)}
+.field{display:grid;gap:4px;margin-top:10px}
+.field label{font-size:13px;color:var(--muted);font-weight:700}
+.row{display:flex;gap:6px;align-items:stretch}
+.row input,.row textarea{flex:1;min-width:0;font:inherit;font-size:15px;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.row textarea{min-height:84px;resize:vertical}
+input[dir=ltr],textarea[dir=ltr]{text-align:left}
+button{font:inherit;font-size:14px;font-weight:700;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);padding:6px 12px;cursor:pointer;white-space:nowrap}
+button.main{background:var(--red);border-color:var(--red);color:#fff}
+button.done{background:var(--ok);border-color:var(--ok);color:#fff}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.links a{text-decoration:none;font-size:14px;font-weight:700;border:1px solid var(--line);border-radius:12px;padding:6px 12px;background:var(--paper)}
+details{border-top:1px solid var(--line);padding:10px 0}
+details:first-of-type{border-top:0}
+summary{cursor:pointer;font-weight:800;font-size:16px;list-style:none;display:flex;gap:8px;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary .st{margin-inline-start:auto;font-size:12px;font-weight:700;color:var(--muted)}
+summary .st.ok{color:var(--ok)}
+ol{margin:6px 0;padding-inline-start:22px}
+li{margin:2px 0}
+.bar{height:8px;border-radius:8px;background:var(--line);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--ok);width:0}
+pre{direction:ltr;text-align:left;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px;overflow:auto;font-size:13px;white-space:pre-wrap;margin:6px 0}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:8px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a href="index.html" aria-label="برگشت">→</a><h1>ثبت زیگورات روی نقشه‌ها</h1></div>
+
+  <div class="card">
+    <h2>چطور کار می‌کنه</h2>
+    <div class="muted">اطلاعات پایین آماده‌ست و هر کدوم دکمهٔ «کپی» داره. هر جا که ثبت کردی، تیکش رو بزن. همه‌جا اسم، آدرس و شماره رو <b>دقیقاً همین‌جوری</b> بنویس. نقشه‌ها از یکی‌بودنِ این‌ها می‌فهمن که همه یک مغازه‌ان و توی جستجو بالاتر نشونش می‌دن.</div>
+    <div class="bar"><i id="prog"></i></div>
+    <div class="muted" id="progTxt"></div>
+  </div>
+
+  <div class="card warn">
+    <h2>📍 قدم اول: نقطهٔ دقیق مغازه</h2>
+    <div class="muted">همهٔ نقشه‌ها نقطهٔ دقیق می‌خوان. ساده‌ترین راه: <b>جلوی در مغازه بایست</b>، GPS گوشی رو روشن کن و ثبت رو همون‌جا انجام بده. بیشتر برنامه‌ها خودشون «مکان فعلی» رو برمی‌دارن.<br>
+    برای این‌که نقطه یک بار ثبت بشه و همه‌جا یکی باشه: توی گوگل مپ روی نقطهٔ آبیِ خودت انگشت رو نگه دار. دو عدد مثل <span dir="ltr">31.51…, 50.83…</span> بالا میاد. کپیشون کن و این‌جا بذار (لینک گوگل مپ هم قبوله).</div>
+    <div class="field"><div class="row"><input id="pin" dir="ltr" placeholder="31.5123, 50.8291"><button data-copy="pin">کپی</button></div></div>
+    <div class="muted" id="pinMsg"></div>
+    <div class="links" id="pinLinks"></div>
+  </div>
+
+  <div class="card">
+    <h2>اطلاعات مغازه</h2>
+    <div class="muted">هر کدوم رو می‌تونی عوض کنی. تغییرها روی همین گوشی می‌مونه.</div>
+    <div id="fields"></div>
+    <div class="links"><button class="main" id="copyAll">کپی همه با هم</button><button id="reset">برگردوندن به حالت اول</button></div>
+  </div>
+
+  <div class="card">
+    <h2>جاهایی که باید ثبت بشه</h2>
+    <div id="platforms"></div>
+  </div>
+
+  <div class="card">
+    <h2>بعد از ثبت</h2>
+    <ol>
+      <li>چند روز بعد توی هر نقشه اسم «زیگورات لردگان» رو جستجو کن و ببین بالا میاد یا نه. بعضی‌ها چند روز تا دو هفته طول می‌کشن تا تأیید بشن.</li>
+      <li>از چند تا مشتری راضی بخواه توی بلد، نشان و گوگل امتیاز و نظر بذارن. این بیشتر از هر چیز دیگه‌ای مغازه رو توی جستجو بالا می‌بره.</li>
+      <li>به نظرها جواب بده، چه خوب چه بد.</li>
+      <li>هر وقت ساعت کاری یا شماره عوض شد، همه‌جا با هم عوضش کن.</li>
+      <li>هر چند وقت عکس جدید از ویترین و اجناس اضافه کن.</li>
+    </ol>
+  </div>
+</div>
+<div id="toast"></div>
+<script>
+const DEFAULTS = {
+  name_fa: 'زیگورات',
+  name_en: 'Zigorat',
+  cat_fa: 'فروشگاه پوشاک',
+  cat_en: 'Clothing store',
+  addr_fa: 'لردگان، خیابان ولیعصر، نبش پاساژ امید',
+  addr_en: 'Valiasr St., corner of Omid Passage, Lordegan, Chaharmahal and Bakhtiari, Iran',
+  street_fa: 'خیابان ولیعصر',
+  city_fa: 'لردگان',
+  province_fa: 'چهارمحال و بختیاری',
+  postal: '',
+  phone: '09213296071',
+  phone_intl: '+98 921 329 6071',
+  instagram: 'https://www.instagram.com/zigorat.wear/',
+  telegram: 'https://t.me/zigor_at',
+  hours: '',
+  desc_short: 'فروشگاه پوشاک زیگورات در لردگان، خیابان ولیعصر، نبش پاساژ امید',
+  desc_long: 'زیگورات، فروشگاه پوشاک در لردگان.\nآدرس: خیابان ولیعصر، نبش پاساژ امید\nتلفن: 09213296071\nمدل‌های جدید رو توی اینستاگرام zigorat.wear و تلگرام t.me/zigor_at ببینید.',
+  desc_en: 'Zigorat is a clothing store in Lordegan, on Valiasr St. at the corner of Omid Passage. New arrivals on Instagram @zigorat.wear and Telegram t.me/zigor_at.',
+  keywords: 'زیگورات, زیگورات لردگان, پوشاک لردگان, لباس لردگان, فروشگاه لباس لردگان, پاساژ امید لردگان, Zigorat, Zigorat Lordegan, clothing store Lordegan'
+};
+const LABELS = {
+  name_fa:['اسم (فارسی)'], name_en:['اسم (انگلیسی)','ltr'], cat_fa:['دسته (فارسی)'], cat_en:['دسته (انگلیسی)','ltr'],
+  addr_fa:['آدرس (فارسی)'], addr_en:['آدرس (انگلیسی)','ltr'], street_fa:['خیابان'], city_fa:['شهر'], province_fa:['استان'],
+  postal:['کد پستی (اگه داری)','ltr','کد پستی ۱۰ رقمی مغازه'], phone:['تلفن','ltr'], phone_intl:['تلفن با کد کشور (برای گوگل و سایت‌های خارجی)','ltr'],
+  instagram:['اینستاگرام','ltr'], telegram:['تلگرام','ltr'],
+  hours:['ساعت کاری','', 'مثلاً شنبه تا پنجشنبه ۱۰ تا ۱۴ و ۱۷ تا ۲۲، جمعه تعطیل'],
+  desc_short:['توضیح کوتاه','', '', 1], desc_long:['توضیح کامل','', '', 1], desc_en:['توضیح انگلیسی','ltr','',1], keywords:['کلیدواژه‌ها','', '', 1]
+};
+const KEY = 'zig-map-kit';
+let S = {};
+try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+S.f = Object.assign({}, DEFAULTS, S.f || {});
+S.done = S.done || {};
+S.pin = S.pin || '';
+const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const toast = t => { const el = document.getElementById('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 1400); };
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+  toast('کپی شد ✓');
+}
+
+function renderFields() {
+  document.getElementById('fields').innerHTML = Object.keys(LABELS).map(k => {
+    const [label, dir, ph, multi] = LABELS[k];
+    const attrs = `id="f_${k}" data-k="${k}" ${dir ? 'dir="ltr"' : ''} placeholder="${esc(ph || '')}"`;
+    const input = multi ? `<textarea ${attrs}>${esc(S.f[k])}</textarea>` : `<input ${attrs} value="${esc(S.f[k])}">`;
+    return `<div class="field"><label for="f_${k}">${label}</label><div class="row">${input}<button data-copy="f_${k}">کپی</button></div></div>`;
+  }).join('');
+}
+
+function parsePin(s) {
+  const m = String(s).match(/(-?\d{1,2}\.\d{3,})\s*[,،]\s*(-?\d{1,3}\.\d{3,})/);
+  return m ? { lat: +m[1], lon: +m[2] } : null;
+}
+function renderPin() {
+  const p = parsePin(S.pin), msg = document.getElementById('pinMsg'), links = document.getElementById('pinLinks');
+  if (!S.pin.trim()) { msg.textContent = 'هنوز نقطه‌ای ثبت نشده.'; links.innerHTML = ''; return; }
+  if (!p) { msg.textContent = 'دو عدد طول و عرض پیدا نشد. لینک‌های کوتاه (مثل nshn.ir یا maps.app.goo.gl) رو نمی‌شه خوند. خودِ دو عدد رو کپی کن.'; links.innerHTML = ''; return; }
+  const near = p.lat > 31.45 && p.lat < 31.58 && p.lon > 50.76 && p.lon < 50.9;
+  msg.innerHTML = near ? `✓ نقطه: <span dir="ltr">${p.lat}, ${p.lon}</span>. روی لینک‌ها بزن و ببین درست روی مغازه افتاده.`
+    : `⚠️ این نقطه توی لردگان نیست (<span dir="ltr">${p.lat}, ${p.lon}</span>). دوباره چک کن.`;
+  const ll = `${p.lat},${p.lon}`;
+  links.innerHTML = [
+    ['گوگل مپ', `https://www.google.com/maps/search/?api=1&query=${ll}`],
+    ['نشان', `https://neshan.org/maps/@${ll},18z`],
+    ['ویز', `https://waze.com/ul?ll=${ll}&navigate=yes`],
+    ['OpenStreetMap', `https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=19/${p.lat}/${p.lon}`]
+  ].map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${t} ↗</a>`).join('');
+}
+
+function osmTags() {
+  const f = S.f, t = [
+    'shop=clothes', `name=${f.name_fa}`, `name:fa=${f.name_fa}`, `name:en=${f.name_en}`,
+    `addr:street=${f.street_fa}`, `addr:city=${f.city_fa}`, f.postal && `addr:postcode=${f.postal}`,
+    `phone=${f.phone_intl}`, `contact:instagram=${f.instagram}`, `contact:telegram=${f.telegram}`
+  ];
+  return t.filter(Boolean).join('\n');
+}
+
+// مراحل هر جا. «c» یعنی دکمه‌های کپی که توی اون قدم لازمه.
+const PLATFORMS = [
+  { id:'neshan', t:'نشان', why:'پرکاربردترین مسیریاب ایران. اسنپ و خیلی از برنامه‌ها هم ازش استفاده می‌کنن.',
+    steps:['برنامهٔ نشان رو باز کن و وارد حسابت شو (با شمارهٔ موبایل).','جلوی مغازه، روی نقشه انگشت رو روی نقطهٔ مغازه نگه دار و «افزودن مکان» رو بزن. (اگه نبود: منوی برنامه ← «افزودن مکان»)','اسم، دسته، آدرس، تلفن و ساعت کاری رو از بالای همین صفحه کپی کن.','عکس سردر و داخل مغازه رو اضافه کن و بفرست.','بعد از تأیید، صفحهٔ مکان رو باز کن و از گزینهٔ مالکیت یا «نشان بیزینس» صفحه رو به اسم خودت کن تا بتونی ویرایشش کنی و جواب نظرها رو بدی.'],
+    c:['name_fa','cat_fa','addr_fa','phone','hours','desc_short'], links:[['دریافت نشان','https://neshan.org/']] },
+  { id:'balad', t:'بلد', why:'پرکاربرد، با عکس و نظر و امتیاز مشتری‌ها.',
+    steps:['برنامهٔ بلد رو باز کن و وارد حسابت شو.','روی نقطهٔ مغازه انگشت رو نگه دار و «افزودن مکان» رو بزن (یا از منو).','اسم، دسته، آدرس، تلفن، ساعت کاری، اینستاگرام و توضیح رو کپی کن.','عکس سردر و داخل مغازه رو بذار.','بعد از تأیید، توی صفحهٔ مکان گزینهٔ مالکیت کسب‌وکار (بلد بیزینس) رو بزن و صفحه رو به اسم خودت ثبت کن.'],
+    c:['name_fa','cat_fa','addr_fa','phone','hours','instagram','desc_long'], links:[['دریافت بلد','https://balad.ir/']] },
+  { id:'google', t:'گوگل مپ', why:'جستجوی گوگل و کسایی که از گوگل مپ استفاده می‌کنن.',
+    steps:['برنامهٔ Google Maps رو باز کن و با جیمیل وارد شو.','پایین صفحه «Contribute / مشارکت» ← «Add place / افزودن مکان».','اسم رو اول فارسی بنویس (اسم انگلیسی رو بعد از تأیید از «Suggest an edit» اضافه کن). دسته رو Clothing store بزن.','نقطه رو روی مغازه بذار، بعد تلفن (با +98)، ساعت کاری و لینک اینستاگرام رو در قسمت Website بنویس.','عکس اضافه کن و بفرست. تأیید معمولاً چند روز طول می‌کشه.','برای مدیریت صفحه (Google Business Profile) گوگل تأیید با پیامک یا ویدیو می‌خواد که از ایران معمولاً کار نمی‌کنه. همون ثبت مکان کافیه.'],
+    c:['name_fa','name_en','cat_en','addr_fa','phone_intl','hours','instagram'], links:[['Google Maps','https://www.google.com/maps']] },
+  { id:'osm', t:'OpenStreetMap', why:'نقشهٔ آزاد. خیلی از برنامه‌ها (Organic Maps، MAPS.ME، OsmAnd و بعضی نقشه‌های ایرانی) اطلاعات رو از این‌جا برمی‌دارن. زیگورات الان توش نیست.',
+    steps:['توی openstreetmap.org یک حساب رایگان بساز (Sign Up).','روی نقشه برو لردگان، خیابان ولیعصر، و دکمهٔ Edit رو بزن.','دکمهٔ Point رو بزن و روی جای دقیق مغازه کلیک کن. دسته رو Clothing Store انتخاب کن.','پایین ستون، «Tags» رو روی «text view» بذار و متن پایین رو کپی کن و جای متن قبلی بذار.','بالا Save رو بزن، یک توضیح کوتاه مثل «Add Zigorat clothing store» بنویس و Upload کن.','راه ساده‌تر روی گوشی: برنامهٔ «Every Door» یا «OsmAnd» با همین حساب.'],
+    c:[], osm:true, links:[['openstreetmap.org','https://www.openstreetmap.org/#map=17/31.5125/50.8290']] },
+  { id:'waze', t:'ویز (Waze)', why:'خیلی از راننده‌ها برای مسیریابی ازش استفاده می‌کنن.',
+    steps:['جلوی مغازه برنامهٔ Waze رو باز کن.','دکمهٔ گزارش (نارنجی) ← «Place / مکان».','از سردر مغازه عکس بگیر، اسم و دسته رو بنویس و بفرست.','بعد از ثبت، از صفحهٔ مکان تلفن و ساعت کاری رو اضافه کن.'],
+    c:['name_fa','phone_intl','hours'], links:[['Waze','https://www.waze.com/']] },
+  { id:'yandex', t:'یاندکس مپ', why:'توی ایران هم کار می‌کنه و بعضی‌ها ازش استفاده می‌کنن.',
+    steps:['برنامهٔ Yandex Maps رو باز کن (یا سایت yandex.com/maps) و وارد شو.','روی نقطهٔ مغازه انگشت رو نگه دار ← «Add organization / افزودن سازمان».','اسم، دسته، آدرس، تلفن، ساعت کاری و اینستاگرام رو بنویس و بفرست.'],
+    c:['name_fa','name_en','cat_en','addr_en','phone_intl','hours','instagram'], links:[['Yandex Maps','https://yandex.com/maps/']] },
+  { id:'apple', t:'اپل مپ (آیفون)', why:'کسایی که آیفون دارن و با نقشهٔ خودِ آیفون مسیریابی می‌کنن.',
+    steps:['روی آیفون برنامهٔ Maps رو باز کن.','روی عکس پروفایل (بالا) ← «Report an Issue» ← «Add to Maps» ← «Business or Landmark».','اسم، دسته، آدرس، تلفن و ساعت کاری رو بنویس و بفرست.','(Apple Business Connect برای مدیریت صفحه، از ایران معمولاً باز نمی‌شه.)'],
+    c:['name_en','name_fa','cat_en','addr_en','phone_intl','hours'], links:[] },
+  { id:'bing', t:'بینگ (Bing Places)', why:'جستجوی بینگ و برنامه‌های مایکروسافت.',
+    steps:['وارد bingplaces.com شو (با حساب مایکروسافت).','«Add new business» رو بزن و اطلاعات انگلیسی رو کپی کن.','اگه گوگل مپ تأیید شد، Bing می‌تونه اطلاعات رو از همون‌جا بیاره.'],
+    c:['name_en','cat_en','addr_en','phone_intl','hours','instagram','desc_en'], links:[['Bing Places','https://www.bingplaces.com/']] },
+  { id:'instagram', t:'اینستاگرام', why:'آدرس روی پروفایل، با دکمهٔ مسیریابی برای کسایی که پیج رو می‌بینن.',
+    steps:['پروفایل ← Edit profile ← Contact options ← Business address.','آدرس رو بنویس، شهر رو Lordegan بزن و ذخیره کن. (فقط برای پیج حرفه‌ای (Professional) هست.)','توی بیو هم یک خط آدرس بنویس.','وقتی مکان توی گوگل مپ یا نشان تأیید شد، لینکش رو هم توی بیو یا هایلایت «آدرس» بذار.'],
+    c:['addr_fa','addr_en','phone'], links:[['پیج زیگورات','https://www.instagram.com/zigorat.wear/']] },
+  { id:'telegram', t:'تلگرام', why:'آدرس و لینک مسیریابی توی توضیحات کانال.',
+    steps:['کانال zigor_at ← Edit ← Description.','آدرس و تلفن رو اضافه کن. وقتی نقطه ثبت شد، لینک نشان یا بلد رو هم بذار.','یک پست آدرس با لوکیشن (📎 ← Location) بفرست و پینش کن.'],
+    c:['desc_long'], links:[['کانال زیگورات','https://t.me/zigor_at']] }
+];
+
+function renderPlatforms() {
+  const box = document.getElementById('platforms');
+  const open = new Set([...box.querySelectorAll('details[open]')].map(d => d.dataset.id));
+  box.innerHTML = PLATFORMS.map(p => {
+    const done = !!S.done[p.id];
+    const copies = p.c.map(k => `<button data-copy="f_${k}">${LABELS[k][0]}</button>`).join('');
+    const osm = p.osm ? `<pre id="osmTags">${esc(osmTags())}</pre><div class="links"><button data-copy="osmTags">کپی برچسب‌ها</button></div>` : '';
+    const links = p.links.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${t} ↗</a>`).join('');
+    return `<details data-id="${p.id}" ${open.has(p.id) ? 'open' : ''}><summary>${done ? '✅' : '⬜️'} ${p.t}<span class="st ${done ? 'ok' : ''}">${done ? 'ثبت شد' : 'هنوز نه'}</span></summary>
+      <div class="muted">${p.why}</div>
+      <ol>${p.steps.map(s => `<li>${s}</li>`).join('')}</ol>
+      ${copies ? `<div class="muted">کپی سریع:</div><div class="links">${copies}</div>` : ''}${osm}
+      <div class="links">${links}<button data-done="${p.id}" class="${done ? 'done' : 'main'}">${done ? '✓ ثبت شد (برداشتن تیک)' : 'ثبت کردم'}</button></div>
+    </details>`;
+  }).join('');
+  const n = PLATFORMS.filter(p => S.done[p.id]).length;
+  document.getElementById('prog').style.width = (100 * n / PLATFORMS.length) + '%';
+  document.getElementById('progTxt').textContent = `${n} از ${PLATFORMS.length} جا ثبت شده`;
+}
+
+function allText() {
+  const f = S.f, p = parsePin(S.pin);
+  return [
+    `اسم: ${f.name_fa} (${f.name_en})`, `دسته: ${f.cat_fa} / ${f.cat_en}`, `آدرس: ${f.addr_fa}`, `Address: ${f.addr_en}`,
+    f.postal ? `کد پستی: ${f.postal}` : null, p ? `نقطه روی نقشه: ${p.lat}, ${p.lon}` : null, `تلفن: ${f.phone} (${f.phone_intl})`,
+    f.hours ? `ساعت کاری: ${f.hours}` : null, `اینستاگرام: ${f.instagram}`, `تلگرام: ${f.telegram}`, '', f.desc_long, '', f.desc_en, '', `کلیدواژه‌ها: ${f.keywords}`
+  ].filter(x => x !== null).join('\n');
+}
+
+document.addEventListener('input', e => {
+  const k = e.target.dataset.k;
+  if (k) { S.f[k] = e.target.value; save(); const pre = document.getElementById('osmTags'); if (pre) pre.textContent = osmTags(); }
+  if (e.target.id === 'pin') { S.pin = e.target.value; save(); renderPin(); }
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.copy) { const el = document.getElementById(b.dataset.copy); copy(el.value !== undefined && el.tagName !== 'PRE' ? el.value : el.textContent); }
+  if (b.dataset.done) { S.done[b.dataset.done] = !S.done[b.dataset.done]; save(); renderPlatforms(); }
+  if (b.id === 'copyAll') copy(allText());
+  if (b.id === 'reset' && confirm('همهٔ متن‌ها به حالت اول برگرده؟ (تیک‌ها و نقطه می‌مونن)')) { S.f = Object.assign({}, DEFAULTS); save(); renderFields(); renderPlatforms(); }
+});
+
+document.getElementById('pin').value = S.pin;
+renderFields(); renderPin(); renderPlatforms();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
