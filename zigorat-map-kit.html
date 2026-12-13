@@ -124,12 +124,14 @@ const LABELS = {
   hours:['ساعت کاری','', 'مثلاً شنبه تا پنجشنبه ۱۰ تا ۱۴ و ۱۷ تا ۲۲، جمعه تعطیل'],
   desc_short:['توضیح کوتاه','', '', 1], desc_long:['توضیح کامل','', '', 1], desc_en:['توضیح انگلیسی','ltr','',1], keywords:['کلیدواژه‌ها','', '', 1]
 };
+// نقطهٔ مغازه (از گوگل مپ: 31°30'45.3"N 50°49'38.0"E)
+const SHOP_PIN = '31.512583, 50.827222';
 const KEY = 'zig-map-kit';
 let S = {};
 try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
 S.f = Object.assign({}, DEFAULTS, S.f || {});
 S.done = S.done || {};
-S.pin = S.pin || '';
+S.pin = S.pin || SHOP_PIN;
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const toast = t => { const el = document.getElementById('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 1400); };
@@ -190,7 +192,7 @@ const PLATFORMS = [
     c:['name_fa','name_en','cat_en','addr_fa','phone_intl','hours','instagram'], links:[['Google Maps','https://www.google.com/maps']] },
   { id:'osm', t:'OpenStreetMap', why:'نقشهٔ آزاد. خیلی از برنامه‌ها (Organic Maps، MAPS.ME، OsmAnd و بعضی نقشه‌های ایرانی) اطلاعات رو از این‌جا برمی‌دارن. زیگورات الان توش نیست.',
     steps:['توی openstreetmap.org یک حساب رایگان بساز (Sign Up).','روی نقشه برو لردگان، خیابان ولیعصر، و دکمهٔ Edit رو بزن.','دکمهٔ Point رو بزن و روی جای دقیق مغازه کلیک کن. دسته رو Clothing Store انتخاب کن.','پایین ستون، «Tags» رو روی «text view» بذار و متن پایین رو کپی کن و جای متن قبلی بذار.','بالا Save رو بزن، یک توضیح کوتاه مثل «Add Zigorat clothing store» بنویس و Upload کن.','راه ساده‌تر روی گوشی: برنامهٔ «Every Door» یا «OsmAnd» با همین حساب.'],
-    c:[], osm:true, links:[['openstreetmap.org','https://www.openstreetmap.org/#map=17/31.5125/50.8290']] },
+    c:[], osm:true, links:[['openstreetmap.org','https://www.openstreetmap.org/?mlat=31.512583&mlon=50.827222#map=19/31.512583/50.827222']] },
   { id:'waze', t:'ویز (Waze)', why:'خیلی از راننده‌ها برای مسیریابی ازش استفاده می‌کنن.',
     steps:['جلوی مغازه برنامهٔ Waze رو باز کن.','دکمهٔ گزارش (نارنجی) ← «Place / مکان».','از سردر مغازه عکس بگیر، اسم و دسته رو بنویس و بفرست.','بعد از ثبت، از صفحهٔ مکان تلفن و ساعت کاری رو اضافه کن.'],
     c:['name_fa','phone_intl','hours'], links:[['Waze','https://www.waze.com/']] },
