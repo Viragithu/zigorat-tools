@@ -4,6 +4,7 @@
 
 - `zigorat-cover-maker.html` — کاورساز
 - `zigorat-size-guide.html` — راهنمای سایز
+- `zigorat-video-editor.html` — ویدئوساز (موتورش `lib/video-engine.mjs` است: Mediabunny و انکودر AAC آن، مجوز MPL-2.0؛ زیرنویس خودکار در `video-whisper-worker.js` با Whisper از اینترنت دانلود می‌شود)
 
 `index.html` صفحهٔ شروعه. با `manifest.webmanifest` و `sw.js` روی گوشی نصب می‌شه و بدون اینترنت هم کار می‌کنه.
 

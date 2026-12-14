@@ -1,6 +1,6 @@
 // کار بدون اینترنت: همهٔ فایل‌ها یک بار ذخیره می‌شن. بعد از هر تغییر در فایل‌ها، عدد VERSION رو یکی بیشتر کن.
-const VERSION = 'zig-v11';
-const FILES = ['./', 'index.html', 'zigorat-cover-maker.html', 'zigorat-size-guide.html', 'zigorat-map-kit.html', 'manifest.webmanifest',
+const VERSION = 'zig-v12';
+const FILES = ['./', 'index.html', 'zigorat-cover-maker.html', 'zigorat-size-guide.html', 'zigorat-map-kit.html', 'zigorat-video-editor.html', 'lib/video-engine.mjs', 'video-whisper-worker.js', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon.png', 'cover-styles.webp',
   'baloo.ttf', 'changa.ttf', 'estedad.ttf', 'jomhuria.ttf', 'kufi.ttf', 'lalezar.ttf', 'markazi.ttf', 'messiri.ttf', 'reemkufi.ttf', 'ruqaa.ttf', 'sahel.ttf', 'shabnam.ttf', 'vazirmatn.ttf'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
