@@ -134,6 +134,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
 <div class="wrap">
   <header><img src="apple-touch-icon.png" alt=""><div><h1>ویدئوساز<i></i></h1><p>ادیت ویدئو روی همین گوشی؛ خروجی با کیفیت اصلی</p></div></header>
 
+  <div class="note warn" id="errBox" hidden></div>
   <!-- start screen -->
   <section id="start">
     <div class="card resume" id="resumeBox" hidden>
@@ -273,22 +274,70 @@ async function probe(file, id = uid()) {
     const c = document.createElement('canvas'); c.width = 112; c.height = 80; const x = c.getContext('2d'); coverDraw(x, m.bitmap, m.w, m.h, 112, 80); m.thumb = c.toDataURL('image/jpeg', .7);
     return m;
   }
-  const input = new E.Input({source: new E.BlobSource(file), formats: E.ALL_FORMATS});
-  m.input = input;
-  const vt = await input.getPrimaryVideoTrack();
-  const at = await input.getPrimaryAudioTrack();
-  m.dur = await input.computeDuration();
-  if (vt) {
-    m.kind = 'video'; m.vt = vt;
-    if (!(await vt.canDecode())) throw new Error('این مرورگر نمی‌تواند این نوع ویدئو را باز کند (' + (await vt.getCodec() || '?') + ')');
-    m.w = await vt.getDisplayWidth(); m.h = await vt.getDisplayHeight();
-    try { const st = await vt.computePacketStats(120); m.fps = st.averagePacketRate; m.br = st.averageBitrate; } catch { m.fps = 30; }
-    try { const sink = new E.CanvasSink(vt, {width: 112, height: 80, fit: 'cover'}); const w = await sink.getCanvas(Math.min(m.dur * 0.15, 1)); if (w) m.thumb = await canvasURL(w.canvas); } catch {}
-  } else if (at) { m.kind = 'audio'; }
-  else throw new Error('فایل ویدئو یا صدا شناخته نشد');
-  m.hasAudio = !!at && (await at.canDecode().catch(() => false));
-  m.at = at;
+  let wcErr = null;
+  try {
+    if (location.search.includes('forceel')) throw new Error('forced <video> mode (test)');
+    const input = new E.Input({source: new E.BlobSource(file), formats: E.ALL_FORMATS});
+    m.input = input;
+    const vt = await withTimeout(input.getPrimaryVideoTrack(), 15000, 'tracks');
+    const at = await withTimeout(input.getPrimaryAudioTrack(), 15000, 'tracks');
+    m.dur = await withTimeout(input.computeDuration(), 20000, 'duration');
+    m.at = at;
+    if (vt) {
+      m.kind = 'video'; m.vt = vt; m.codec = await vt.getCodec();
+      if (!(await withTimeout(vt.canDecode(), 8000, 'canDecode'))) throw new Error('decoder: ' + (m.codec || '?'));
+      m.w = await vt.getDisplayWidth(); m.h = await vt.getDisplayHeight();
+      try { const st = await withTimeout(vt.computePacketStats(120), 15000, 'stats'); m.fps = st.averagePacketRate; m.br = st.averageBitrate; } catch { m.fps = 30; }
+      // decode one real frame: some browsers say yes but then fail
+      const sink = new E.CanvasSink(vt, {width: 112, height: 80, fit: 'cover'}); const w = await withTimeout(sink.getCanvas(Math.min(m.dur * 0.15, 1)), 12000, 'decode');
+      if (!w) throw new Error('no frame'); m.thumb = await canvasURL(w.canvas);
+      m.mode = 'wc';
+      m.hasAudio = !!at;
+      return m;
+    } else if (at) { m.kind = 'audio'; m.hasAudio = true; return m; }
+    else throw new Error('no tracks');
+  } catch (e) { wcErr = e; console.warn('webcodecs probe failed, using <video>', e); }
+  // fallback: let the browser's own video player read it (iPhone HEVC / HDR, unusual files)
+  try { m.input?.dispose?.(); } catch {}
+  m.input = null; m.vt = null; m.at = null;
+  await probeElement(m).catch(e2 => { throw new Error('این ویدئو در این مرورگر باز نشد (' + (wcErr?.message || '') + ' / ' + (e2.message || e2) + ')'); });
   return m;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function withTimeout(p, ms, label) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout ' + label)), ms))]); }
+function evt(el, name, ms) { return new Promise((res, rej) => { const t = setTimeout(() => { el.removeEventListener(name, on); rej(new Error('timeout ' + name)); }, ms); const on = () => { clearTimeout(t); el.removeEventListener(name, on); res(); }; el.addEventListener(name, on); }); }
+function hiddenVideo(url) {
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.preload = 'auto';
+  v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none'; document.body.appendChild(v); v.src = url; return v;
+}
+async function probeElement(m) {
+  const v = hiddenVideo(m.url);
+  try {
+    await Promise.race([evt(v, 'loadedmetadata', 25000), evt(v, 'error', 26000).then(() => { throw new Error('video error ' + (v.error?.code || '')); })]);
+    if (!v.videoWidth) throw new Error('no video');
+    m.kind = 'video'; m.mode = 'el'; m.dur = v.duration; m.w = v.videoWidth; m.h = v.videoHeight; m.fps = 30;
+    m.br = m.file.size * 8 / Math.max(.1, m.dur); m.hasAudio = true;
+    try { await v.play(); } catch {} v.pause();
+    const sk = evt(v, 'seeked', 8000); v.currentTime = Math.min(m.dur * .15, 1); await sk;
+    const c = document.createElement('canvas'); c.width = 112; c.height = 80; coverDraw(c.getContext('2d'), v, v.videoWidth, v.videoHeight, 112, 80); m.thumb = c.toDataURL('image/jpeg', .7);
+  } catch (e) { if (m.mode !== 'el') throw e; }
+  finally { v.removeAttribute('src'); v.load(); v.remove(); }
+}
+// export frames through a <video> element, seeking frame by frame
+class ElCursor {
+  constructor(m) { this.v = hiddenVideo(m.url); this.last = -1; this.ready = null; }
+  init() { return this.ready ||= (async () => { if (this.v.readyState < 1) await evt(this.v, 'loadedmetadata', 25000); try { await this.v.play(); } catch {} this.v.pause(); })(); }
+  async at(t) {
+    await this.init(); const v = this.v; t = clamp(t, 0, (v.duration || t + 1) - .001);
+    if (Math.abs(t - this.last) > 1e-4) {
+      const fr = v.requestVideoFrameCallback ? new Promise(r => v.requestVideoFrameCallback(() => r())) : null;
+      const sk = evt(v, 'seeked', 6000).catch(() => {}); v.currentTime = t; await sk;
+      if (fr) await Promise.race([fr, sleep(80)]);
+      this.last = t;
+    }
+    return v.readyState >= 2 ? v : null;
+  }
+  close() { this.v.removeAttribute('src'); this.v.load(); this.v.remove(); }
 }
 async function canvasURL(c) { if (c.toDataURL) return c.toDataURL('image/jpeg', .7); const b = await c.convertToBlob({type: 'image/jpeg', quality: .7}); return URL.createObjectURL(b); }
 
@@ -302,7 +351,7 @@ async function addFiles(files, at = null) {
       if (m.kind === 'audio') { setMusic(m); continue; }
       newClips.push(m.kind === 'image' ? {id: uid(), mid: m.id, type: 'image', in: 0, out: 3, dur: 3, vol: 1, mute: false, kb: true, adj: {b: 0, c: 0, s: 0}, tr: {type: 'none', dur: .6}}
         : {id: uid(), mid: m.id, type: 'video', in: 0, out: m.dur, vol: 1, mute: false, kb: false, adj: {b: 0, c: 0, s: 0}, tr: {type: 'none', dur: .6}});
-    } catch (e) { console.error(e); toast((f.name || '') + ': ' + (e.message || e), 5000); }
+    } catch (e) { console.error(e); showErr(f, e); }
   }
   if (!newClips.length) { changed(true); return; }
   const idx = at == null ? P.clips.length : at;
@@ -315,6 +364,12 @@ $('#fileIn').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
 document.addEventListener('dragover', e => e.preventDefault());
 document.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files); });
 
+function showErr(f, e) {
+  const b = $('#errBox'); b.hidden = false;
+  b.innerHTML = `<b>فایل «${esc(f.name)}» اضافه نشد</b><br>${esc(e.message || e)}<br><span style="direction:ltr;display:block;font-size:11px;opacity:.8">${esc(f.type || '?')} · ${mb(f.size)} · ${esc(navigator.userAgent)}</span><span class="muted">از همین پیام اسکرین‌شات بگیر و بفرست.</span> <button class="sm" onclick="this.parentNode.hidden=true">بستن</button>`;
+  if (!$('#editor').hidden) b.scrollIntoView({block: 'center'});
+  toast('فایل اضافه نشد؛ پیام قرمز را ببین', 4000);
+}
 function showEditor() { $('#start').hidden = true; $('#editor').hidden = false; }
 
 /* ============ layout ============ */
@@ -945,6 +1000,7 @@ async function clipAudio(c) {
   const key = c.mid + ':' + c.in.toFixed(3) + ':' + c.out.toFixed(3); if (audioCache.has(key)) return audioCache.get(key);
   let res = null;
   try {
+    if (!m.at) throw new Error('no demuxed audio');
     const sink = new E.AudioBufferSink(m.at); const parts = [];
     for await (const w of sink.buffers(c.in, c.out)) parts.push(w);
     if (parts.length) {
@@ -955,11 +1011,12 @@ async function clipAudio(c) {
     }
   } catch (e) {
     console.warn('AudioBufferSink failed, fallback', e);
-    try { if (!m.fullAudio) m.fullAudio = await new AudioContext().decodeAudioData(await m.file.arrayBuffer()); res = {buffer: m.fullAudio, t0: 0}; } catch { res = null; }
+    try { if (!m.fullAudio) m.fullAudio = await decodeFile(m.file); res = {buffer: m.fullAudio, t0: 0}; } catch { res = null; }
   }
   audioCache.set(key, res); return res;
 }
-async function musicBuffer(m) { if (!m.buf) m.buf = await new (window.AudioContext || window.webkitAudioContext)().decodeAudioData(await m.file.arrayBuffer()); return m.buf; }
+async function decodeFile(file) { const ac = new OfflineAudioContext(2, 1, 48000); const ab = await file.arrayBuffer(); return await new Promise((res, rej) => { const p = ac.decodeAudioData(ab, res, rej); if (p?.then) p.then(res, rej); }); }
+async function musicBuffer(m) { if (!m.buf) m.buf = await decodeFile(m.file); return m.buf; }
 async function renderMix({sr = 48000, ch = 2, withMusic = true, onStep} = {}) {
   const len = Math.max(1, Math.ceil(total * sr)); const oac = new OfflineAudioContext(ch, len, sr);
   let n = 0;
@@ -1042,8 +1099,12 @@ async function doExport() {
       for (const it of act) {
         const m = media.get(it.c.mid);
         if (m.kind === 'image') { frameC.set(it.i, {img: m.bitmap, w: m.w, h: m.h}); continue; }
-        let cur = cursors.get(it.i); if (!cur) { cur = new Cursor(new E.VideoSampleSink(m.vt), it.c.in, it.c.out); cursors.set(it.i, cur); }
-        const s = await cur.at(it.c.in + (tt - it.start));
+        const st = it.c.in + (tt - it.start);
+        let cur = cursors.get(it.i); if (!cur) { cur = m.mode === 'el' ? new ElCursor(m) : new Cursor(new E.VideoSampleSink(m.vt), it.c.in, it.c.out); cursors.set(it.i, cur); }
+        let s;
+        try { s = await cur.at(st); }
+        catch (err) { if (cur instanceof ElCursor) throw err; console.warn('decoder failed, switching to <video>', err); cur.close(); m.mode = 'el'; cur = new ElCursor(m); cursors.set(it.i, cur); s = await cur.at(st); }
+        if (cur instanceof ElCursor) { if (s) frameC.set(it.i, {img: s, w: s.videoWidth, h: s.videoHeight}); continue; }
         if (s) {
           let fc = frameC.get(it.i); const dw = s.displayWidth, dh = s.displayHeight;
           if (!fc || fc.w !== dw || fc.h !== dh) { const c = document.createElement('canvas'); c.width = dw; c.height = dh; fc = {img: c, w: dw, h: dh, x: c.getContext('2d', {alpha: false})}; frameC.set(it.i, fc); }
