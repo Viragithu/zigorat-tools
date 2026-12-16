@@ -1062,11 +1062,11 @@ frame.addEventListener('pointerdown',e=>{const p=P(e);try{frame.setPointerCaptur
   if(e.isPrimary){PTR.clear();pinch=null;}
   PTR.set(e.pointerId,p);
   if(PTR.size===2&&!st.mode){const [a,b]=[...PTR.values()];const L=st.layers[st.sel];
-    pinch={d0:Math.hypot(a.x-b.x,a.y-b.y)||1,layer:(drag&&drag.layer!=null)?drag.layer:(L?st.sel:null),size0:L?L.size:0,zoom0:(slot()||{o:{zoom:1}}).o.zoom};
+    pinch={d0:Math.hypot(a.x-b.x,a.y-b.y)||1,layer:(drag&&drag.layer!=null)?drag.layer:(L?st.sel:null),size0:L?L.size:0,zoom0:(slot()||{o:{zoom:1}}).o.zoom,m0:{x:(a.x+b.x)/2,y:(a.y+b.y)/2}};{const s0=slot();if(s0){pinch.cx=s0.o.cx;pinch.cy=s0.o.cy;}}
     if(pinch.layer!=null)pinch.size0=st.layers[pinch.layer].size; drag=null; snapKey=''; drawGuides(); return;}
   if(PTR.size>2)return;
   if(!st.mode){for(let i=st.layers.length-1;i>=0;i--){const b=layerBox(octx,st.layers[i]);if(p.x>=b[0]-24&&p.x<=b[0]+b[2]+24&&p.y>=b[1]-24&&p.y<=b[1]+b[3]+24){st.sel=i;buildLayers();drag={layer:i,p0:p,x:st.layers[i].x,y:st.layers[i].y};snapKey='';drawGuides();return;}}}
-  if(!st.mode){for(const k in BOXES){const b=BOXES[k];if(p.x>=b[0]&&p.x<=b[0]+b[2]&&p.y>=b[1]&&p.y<=b[1]+b[3]){drag={field:b[4],p0:p,v0:+v(b[4]),b0:b.slice(0,4)};snapKey='';return;}}}
+  if(!st.mode){for(const k in BOXES){const b=BOXES[k];if(!b)continue;if(p.x>=b[0]&&p.x<=b[0]+b[2]&&p.y>=b[1]&&p.y<=b[1]+b[3]){drag={field:b[4],p0:p,v0:+v(b[4]),b0:b.slice(0,4)};snapKey='';return;}}}
   if(tpl().cells&&!st.mode){
     const frames=cellSlots();
     const hit=isCompare()?compareFrames().slice().reverse().find(frame=>frameHit(frame,p)):
@@ -1079,7 +1079,9 @@ frame.addEventListener('pointerdown',e=>{const p=P(e);try{frame.setPointerCaptur
 frame.addEventListener('pointermove',e=>{const p=P(e);if(PTR.has(e.pointerId))PTR.set(e.pointerId,p);
   if(pinch&&PTR.size>=2){const [a,b]=[...PTR.values()];const r=Math.hypot(a.x-b.x,a.y-b.y)/pinch.d0;
     if(pinch.layer!=null){const L=st.layers[pinch.layer];if(L){const mx=(L.type==='z'||L.type==='word')?700:240;L.size=Math.round(Math.max(16,Math.min(mx,pinch.size0*r)));const el=$('le_size');if(el)el.value=L.size;render();}}
-    else{const s=slot();if(s){setZoom(s,pinch.zoom0*r);$('zoom').value=s.o.zoom;render(s.photo);}}
+    else{const s=slot();if(s){setZoom(s,pinch.zoom0*r);$('zoom').value=s.o.zoom; // زوم با دو انگشت + جابه‌جایی همزمان با حرکت وسط دو انگشت
+      if(pinch.cx!=null){const m={x:(a.x+b.x)/2,y:(a.y+b.y)/2},[,,rw,rh]=s.rect,g=fitG(s.iw,s.ih,rw,rh,s.o.zoom,pinch.cx,pinch.cy),pt=s.frame?framePoint(s.frame,m):m,st0=s.frame?framePoint(s.frame,pinch.m0):pinch.m0;setPan(s,pinch.cx-(pt.x-st0.x)/g.dw,pinch.cy-(pt.y-st0.y)/g.dh);}
+      render(s.photo);}}
     return;}
   if(!drag)return;
   if(drag.layer!=null){const L=st.layers[drag.layer];L.x=drag.x+(p.x-drag.p0.x);L.y=drag.y+(p.y-drag.p0.y);
@@ -1097,7 +1099,8 @@ frame.addEventListener('pointermove',e=>{const p=P(e);if(PTR.has(e.pointerId))PT
   const s=slot();if(!s)return;const [,,rw,rh]=s.rect,g=fitG(s.iw,s.ih,rw,rh,s.o.zoom,drag.cx,drag.cy);
   const point=s.frame?framePoint(s.frame,p):p,start=s.frame?framePoint(s.frame,drag.p0):drag.p0;
   const lines=setPan(s,drag.cx-(point.x-start.x)/g.dw,drag.cy-(point.y-start.y)/g.dh);snapFeel(lines);drag.snaps=lines;render(s.photo);});
-function end(e){if(e&&e.pointerId!=null)PTR.delete(e.pointerId);if(drag&&drag.tapEmpty!=null&&e&&e.type==='pointerup'){const p=P(e);if(Math.hypot(p.x-drag.p0.x,p.y-drag.p0.y)<30){drag=null;$('file').click();return;}}if(pinch){if(PTR.size<2)pinch=null;drag=null;drawGuides();return;}snapKey='';if(drag&&drag.field)store('zcm.last.'+st.tpl,st.vals[st.tpl]);if(drag&&st.mode&&drag.sel&&drag.sel.w>8&&drag.sel.h>8&&tpl().cells){const s=drag.sel;cellEffects().push({kind:st.mode,x:s.x,y:s.y,w:s.w,h:s.h});render();} else if(drag&&st.mode&&drag.sel&&drag.sel.w>8&&drag.sel.h>8){const t=tpl(),g=geom(t.W,t.H),s=drag.sel;st.fx.push({kind:st.mode,x:(s.x+g.x0)/g.s,y:(s.y+g.y0)/g.s,w:s.w/g.s,h:s.h/g.s});render(true);}drag=null;drawGuides();}
+function end(e){if(e&&e.pointerId!=null)PTR.delete(e.pointerId);if(drag&&drag.tapEmpty!=null&&e&&e.type==='pointerup'){const p=P(e);if(Math.hypot(p.x-drag.p0.x,p.y-drag.p0.y)<30){drag=null;$('file').click();return;}}if(pinch){if(PTR.size<2){const wasPhoto=pinch.layer==null;pinch=null;drag=null;const s=slot(); // یک انگشت موند: عکس رو با همون انگشت جابه‌جا کن
+    if(wasPhoto&&s&&PTR.size===1){const p=[...PTR.values()][0];drag={pan:true,p0:p,cx:s.o.cx,cy:s.o.cy};}}else drag=null;drawGuides();return;}snapKey='';if(drag&&drag.field)store('zcm.last.'+st.tpl,st.vals[st.tpl]);if(drag&&st.mode&&drag.sel&&drag.sel.w>8&&drag.sel.h>8&&tpl().cells){const s=drag.sel;cellEffects().push({kind:st.mode,x:s.x,y:s.y,w:s.w,h:s.h});render();} else if(drag&&st.mode&&drag.sel&&drag.sel.w>8&&drag.sel.h>8){const t=tpl(),g=geom(t.W,t.H),s=drag.sel;st.fx.push({kind:st.mode,x:(s.x+g.x0)/g.s,y:(s.y+g.y0)/g.s,w:s.w/g.s,h:s.h/g.s});render(true);}drag=null;drawGuides();}
 frame.addEventListener('pointerup',end); frame.addEventListener('pointercancel',end);
 
 // ذخیرهٔ طرح‌ها
