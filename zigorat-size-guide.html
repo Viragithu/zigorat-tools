@@ -482,13 +482,16 @@ $('fmtPost').onclick=()=>{fmtMode="post";$('fmtPost').setAttribute('aria-pressed
 /* ---------- storage ---------- */
 const LS="zig-size-guide-v1";
 function lsLoad(){try{return JSON.parse(localStorage.getItem(LS)||"[]");}catch{return [];}}
-function lsSave(){try{localStorage.setItem(LS,JSON.stringify(products));return true;}catch{setStatus("ذخیره روی این دستگاه نشد؛ حالت خصوصی مرورگر رو خاموش کن.",true);return false;}}
+function lsSave(next){try{localStorage.setItem(LS,JSON.stringify(next));products=next;return true;}catch{setStatus("ذخیره روی این دستگاه نشد؛ فضای خالی و اجازهٔ ذخیره‌سازی مرورگر رو بررسی کن.",true);return false;}}
 $('saveProd').onclick=()=>{
   if(!cur.name.trim()){setStatus("اول اسم محصول رو بنویس.",true);$('pName').focus();return;}
-  if(cur.id==="example")cur.id=uid();
-  cur.updatedAt=Date.now(); const body=structuredClone(cur);
-  const i=products.findIndex(p=>p.id===cur.id); i<0?products.unshift(body):products[i]=body; dirty=false; renderList(); $('delProd').hidden=false;
-  lsSave();setStatus("روی همین دستگاه ذخیره شد. برای انتقال به گوشی دیگه «پشتیبان» بگیر.");
+  const body=structuredClone(cur), next=products.slice();
+  if(body.id==="example")body.id=uid();
+  body.updatedAt=Date.now();
+  const i=next.findIndex(p=>p.id===body.id); i<0?next.unshift(body):next[i]=body;
+  if(!lsSave(next))return;
+  cur.id=body.id; cur.updatedAt=body.updatedAt; dirty=false; renderList(); $('delProd').hidden=false;
+  setStatus("روی همین دستگاه ذخیره شد. برای انتقال به گوشی دیگه «پشتیبان» بگیر.");
 };
 $('dupProd').onclick=()=>{
   const c=structuredClone(cur); c.id=uid(); c.code=nextCode(); c.name=(cur.name||"")+" (کپی)"; c.updatedAt=0; cur=c; dirty=true;
@@ -497,8 +500,9 @@ $('dupProd').onclick=()=>{
 $('delProd').onclick=async()=>{
   const b=$('delProd'); if(b.dataset.armed!=="1"){b.dataset.armed="1";b.textContent="مطمئنی؟ دوباره بزن";setTimeout(()=>{b.dataset.armed="";b.textContent="حذف این محصول";},3000);return;}
   b.dataset.armed="";b.textContent="حذف این محصول"; const id=cur.id;
-  products=products.filter(p=>p.id!==id); cur=products[0]?structuredClone(products[0]):sample(); renderAll();
-  lsSave();setStatus("حذف شد.");
+  if(!lsSave(products.filter(p=>p.id!==id)))return;
+  dirty=false; cur=products[0]?structuredClone(products[0]):sample(); renderAll();
+  setStatus("حذف شد.");
 };
 
 /* ---------- boot ---------- */
@@ -516,10 +520,10 @@ $('backupOut').onclick=async()=>{
 $('backupIn').onchange=async e=>{
   const f=e.target.files[0]; e.target.value=""; if(!f)return;
   try{const j=JSON.parse(await f.text()); const list=Array.isArray(j)?j:j.products; if(!Array.isArray(list))throw 0;
-    let added=0,updated=0;
-    list.forEach(p=>{if(!p||!p.id||!p.sizes)return; const i=products.findIndex(x=>x.id===p.id);
-      if(i<0){products.push(p);added++;} else if((p.updatedAt||0)>(products[i].updatedAt||0)){products[i]=p;updated++;}});
-    products.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)); lsSave();
+    const next=products.slice(); let added=0,updated=0;
+    list.forEach(p=>{if(!p||!p.id||!p.sizes)return; const i=next.findIndex(x=>x.id===p.id);
+      if(i<0){next.push(p);added++;} else if((p.updatedAt||0)>(next[i].updatedAt||0)){next[i]=p;updated++;}});
+    next.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)); if(!lsSave(next))return;
     if(cur.id==="example"&&products[0])cur=structuredClone(products[0]); dirty=false; renderAll();
     setStatus(`${toFa(added)} محصول جدید اضافه شد${updated?`، ${toFa(updated)} محصول به‌روز شد`:""}.`);
   }catch{setStatus("این فایل، پشتیبان راهنمای سایز نیست.",true);}

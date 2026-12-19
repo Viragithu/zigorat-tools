@@ -788,7 +788,7 @@ const ACT = {
   // export
   exp() { doExport(); },
   cancelExp() { exportCancel = true; },
-  newProj() { if (!confirm('پروژهٔ فعلی پاک شود و از اول شروع کنی؟')) return; resetAll(); },
+  newProj() { if (exporting) return toast('اول ساخت ویدئو را تمام یا لغو کن.'); if (!confirm('پروژهٔ فعلی پاک شود و از اول شروع کنی؟')) return; resetAll(); },
 };
 function sortSubs() { P.subs.sort((a, b) => a.start - b.start); }
 
@@ -917,7 +917,14 @@ const PANELS = {
   },
 };
 const _rp = renderPanel;
-renderPanel = function () { _rp(); if (tab === 'export') updEstimate(); };
+renderPanel = function () {
+  $('#outVid')?.pause();
+  _rp();
+  if (tab === 'export') {
+    updEstimate();
+    if (lastOut && !exporting) renderResult();
+  }
+};
 function updEstimate() {
   const el = $('#estim'); if (!el) return;
   const {W, H} = outSize(true), fps = outFps(), br = videoBitrate(W, H, fps), size = (br + 192000) * total / 8;
@@ -1123,7 +1130,7 @@ async function doExport() {
     prog(1); showResult(blob, {W, H, fps, bitrate, codec: vcodec, secs: (performance.now() - t0) / 1000});
   } catch (e) {
     if (output && output.state !== 'finalized') { try { await output.cancel(); } catch {} }
-    if (e.message === 'cancel') toast('لغو شد'); else { console.error(e); toast('خطا در ساخت: ' + (e.message || e), 7000); $('#expOut').innerHTML = `<p class="note warn">ساخت ویدئو کامل نشد: ${esc(e.message || e)}<br>اگر تکرار شد، اندازه را 1080p یا 720p بگذار و دوباره امتحان کن.</p>`; }
+    if (e.message === 'cancel') toast('لغو شد'); else { console.error(e); toast('خطا در ساخت: ' + (e.message || e), 7000); if ($('#expOut')) $('#expOut').innerHTML = `<p class="note warn">ساخت ویدئو کامل نشد: ${esc(e.message || e)}<br>اگر تکرار شد، اندازه را 1080p یا 720p بگذار و دوباره امتحان کن.</p>`; }
   } finally {
     for (const c of cursors.values()) c.close();
     exporting = false; lock?.release?.().catch(() => {});
@@ -1132,18 +1139,23 @@ async function doExport() {
 }
 let lastOut = null;
 function showResult(blob, info) {
-  if (lastOut) URL.revokeObjectURL(lastOut);
-  const url = lastOut = URL.createObjectURL(blob);
+  if (lastOut) URL.revokeObjectURL(lastOut.url);
+  const url = URL.createObjectURL(blob);
   const d = new Date(), p = n => String(n).padStart(2, '0');
   const name = `zigorat-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.mp4`;
   const file = new File([blob], name, {type: 'video/mp4'});
+  lastOut = {url, name, file, info};
+  renderResult(true);
+}
+function renderResult(scroll = false) {
+  const {url, name, file, info} = lastOut;
   const canShare = navigator.canShare?.({files: [file]});
   const el = $('#expOut'); if (!el) return;
   el.innerHTML = `<div style="display:grid;gap:10px;margin-top:6px"><b>✓ ویدئو آماده است</b><video id="outVid" src="${url}" controls playsinline></video>
-    <div class="kv"><span>${info.W}×${info.H}</span><span>${info.fps} fps</span><span>${mb(blob.size)}</span><span>${(info.bitrate / 1e6).toFixed(1)} Mbps</span><span>${info.codec.toUpperCase()}</span><span>${Math.round(info.secs)}s</span></div>
+    <div class="kv"><span>${info.W}×${info.H}</span><span>${info.fps} fps</span><span>${mb(file.size)}</span><span>${(info.bitrate / 1e6).toFixed(1)} Mbps</span><span>${info.codec.toUpperCase()}</span><span>${Math.round(info.secs)}s</span></div>
     <div class="row"><a class="grow" href="${url}" download="${name}" style="text-decoration:none"><button class="pri" style="width:100%">⬇ دانلود</button></a>${canShare ? '<button id="shareBtn" class="grow">ارسال / ذخیره در گالری</button>' : ''}</div></div>`;
   if (canShare) $('#shareBtn').onclick = () => navigator.share({files: [file]}).catch(() => {});
-  el.scrollIntoView({behavior: 'smooth', block: 'start'});
+  if (scroll) el.scrollIntoView({behavior: 'smooth', block: 'start'});
 }
 
 /* ============ auto subtitles (Whisper) ============ */
@@ -1188,6 +1200,8 @@ function toSubs(out) {
 
 /* ============ start / restore ============ */
 async function resetAll() {
+  if (lastOut) URL.revokeObjectURL(lastOut.url);
+  lastOut = null;
   pause(); P = blank(); selClip = selText = null; undoS.length = redoS.length = 0; lastSnap = JSON.stringify(P); audioCache.clear();
   try { for (const k of await DB.keys()) if (String(k).startsWith('m:') || k === 'proj') await DB.del(k); } catch {}
   for (const m of media.values()) { if (m.url) URL.revokeObjectURL(m.url); m.input?.dispose?.(); } media.clear();

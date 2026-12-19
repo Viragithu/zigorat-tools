@@ -290,7 +290,7 @@ const photo=document.createElement('canvas'), pctx=photo.getContext('2d',{willRe
 const noiseCache={};
 function tpl(){return T[st.tpl];}
 function v(id){return st.vals[st.tpl][id];}
-function store(k,val){try{localStorage.setItem(k,JSON.stringify(val));}catch(e){}}
+function store(k,val){try{localStorage.setItem(k,JSON.stringify(val));return true;}catch(e){return false;}}
 function load(k,def){try{const x=localStorage.getItem(k);return x?JSON.parse(x):def;}catch(e){return def;}}
 
 // ---------- عکس ----------
@@ -1111,9 +1111,9 @@ function listSaved(){const box=$('saved');box.innerHTML='';const all=load('zcm.d
       if(isCompare()){$('comparePreset').value=comparePreset();buildPhotoSlots();selectPhoto(0);}
       buildFields();buildLayers();render(true);status('طرح «'+d.name+'» باز شد.');
     };
-    const db=document.createElement('button');db.className='btn ghost sm';db.type='button';db.textContent='حذف';db.onclick=()=>{all.splice(i,1);store('zcm.designs',all);listSaved();};
+    const db=document.createElement('button');db.className='btn ghost sm';db.type='button';db.textContent='حذف';db.onclick=()=>{const next=load('zcm.designs',[]);next.splice(i,1);if(!store('zcm.designs',next))return status('حذف طرح انجام نشد.',true);listSaved();};
     r.append(s,lb,db);box.appendChild(r);});}
-$('dsave').onclick=()=>{const name=$('dname').value.trim()||('طرح '+fa(new Date().toLocaleDateString('fa-IR')));const all=load('zcm.designs',[]);all.unshift({name,tpl:st.tpl,vals:st.vals[st.tpl],layers:st.layers});store('zcm.designs',all.slice(0,30));listSaved();status('طرح «'+name+'» ذخیره شد.');};
+$('dsave').onclick=()=>{const name=$('dname').value.trim()||('طرح '+fa(new Date().toLocaleDateString('fa-IR')));const all=load('zcm.designs',[]);all.unshift({name,tpl:st.tpl,vals:st.vals[st.tpl],layers:st.layers});if(!store('zcm.designs',all.slice(0,30)))return status('طرح ذخیره نشد. فضای خالی و اجازهٔ ذخیره‌سازی مرورگر را بررسی کن.',true);listSaved();status('طرح «'+name+'» ذخیره شد.');};
 
 // تحویل
 function status(t,err){const s=$('status');s.textContent=t;s.classList.toggle('err',!!err);}
